@@ -3609,14 +3609,14 @@ Connection Resources.</p>
     <p>Type <code>php bin/doctrine</code> on the command line and you should see an
 overview of the available commands or use the <code>--help</code> flag to get
 information on the available commands. If you want to know more
-about the use of generate entities for example, you can call:</p>
+about the use of the schema tool for example, you can call:</p>
 
-                <pre class="code-block-table" id="027c17e9d34e80d658e7fd713d8e5043fcb5b717"><button
+                <pre class="code-block-table" id="36e8e3754904dc0738722bb791bd060fd8f55d0d"><button
                 type="button"
                 class="copy-to-clipboard"
-                data-copy-element-id="027c17e9d34e80d658e7fd713d8e5043fcb5b717"
+                data-copy-element-id="36e8e3754904dc0738722bb791bd060fd8f55d0d"
                 title="Copy to Clipboard"
-        ><i class="fas fa-copy"></i></button><code class="empty"></code><code class="line language-php">$&gt; php bin/doctrine orm:generate-entities --help</code><code class="empty"></code></pre>
+        ><i class="fas fa-copy"></i></button><code class="empty"></code><code class="line language-php">$&gt; php bin/doctrine orm:schema-tool:create --help</code><code class="empty"></code></pre>
     </div>
             <div class="section" id="command-overview">
             <h3 class="section-header ">
@@ -3633,7 +3633,6 @@ about the use of generate entities for example, you can call:</p>
 <ul>
     <li class="dash"><code>help</code> Displays help for a command (?)</li>
     <li class="dash"><code>list</code> Lists commands</li>
-    <li class="dash"><code>dbal:import</code> Import SQL file(s) directly to Database.</li>
     <li class="dash"><code>dbal:run-sql</code> Executes arbitrary SQL directly from the
 command line.</li>
     <li class="dash"><code>orm:clear-cache:metadata</code> Clear all metadata cache of the
@@ -3915,12 +3914,12 @@ tools if you are using a manually built console script.</p>
     <p>To include a new command on Doctrine Console, you need to do modify the
 <code>doctrine.php</code> file a little:</p>
 
-                <pre class="code-block-table" id="b10a6d1ec71e063cd87a68d43a3637fff6eeda74"><button
+                <pre class="code-block-table" id="e22b26e2b97763a15810944192a7dcbcbd79362d"><button
                 type="button"
                 class="copy-to-clipboard"
-                data-copy-element-id="b10a6d1ec71e063cd87a68d43a3637fff6eeda74"
+                data-copy-element-id="e22b26e2b97763a15810944192a7dcbcbd79362d"
                 title="Copy to Clipboard"
-        ><i class="fas fa-copy"></i></button><code class="empty"></code><code class="line language-php"><span class="hljs-meta">&lt;?php</span></code><code class="line language-php"><span class="hljs-comment">// doctrine.php</span></code><code class="line language-php"><span class="hljs-keyword">use</span> <span class="hljs-title">Symfony</span>\<span class="hljs-title">Component</span>\<span class="hljs-title">Console</span>\<span class="hljs-title">Application</span>;</code><code class="line language-php"></code><code class="line language-php"><span class="hljs-comment">// as before ...</span></code><code class="line language-php"></code><code class="line language-php"><span class="hljs-comment">// replace the ConsoleRunner::run() statement with:</span></code><code class="line language-php">$cli = <span class="hljs-keyword">new</span> Application(<span class="hljs-string">'Doctrine Command Line Interface'</span>, \Doctrine\ORM\Version::VERSION);</code><code class="line language-php">$cli-&gt;setCatchExceptions(<span class="hljs-keyword">true</span>);</code><code class="line language-php">$cli-&gt;setHelperSet($helperSet);</code><code class="line language-php"></code><code class="line language-php"><span class="hljs-comment">// Register All Doctrine Commands</span></code><code class="line language-php">ConsoleRunner::addCommands($cli);</code><code class="line language-php"></code><code class="line language-php"><span class="hljs-comment">// Register your own command</span></code><code class="line language-php">$cli-&gt;addCommand(<span class="hljs-keyword">new</span> \MyProject\Tools\Console\Commands\MyCustomCommand);</code><code class="line language-php"></code><code class="line language-php"><span class="hljs-comment">// Runs console application</span></code><code class="line language-php">$cli-&gt;run();</code><code class="empty"></code></pre>
+        ><i class="fas fa-copy"></i></button><code class="empty"></code><code class="line language-php"><span class="hljs-meta">&lt;?php</span></code><code class="line language-php"><span class="hljs-comment">// doctrine.php</span></code><code class="line language-php"><span class="hljs-keyword">use</span> <span class="hljs-title">Doctrine</span>\<span class="hljs-title">ORM</span>\<span class="hljs-title">Tools</span>\<span class="hljs-title">Console</span>\<span class="hljs-title">EntityManagerProvider</span>\<span class="hljs-title">SingleManagerProvider</span>;</code><code class="line language-php"><span class="hljs-keyword">use</span> <span class="hljs-title">Symfony</span>\<span class="hljs-title">Component</span>\<span class="hljs-title">Console</span>\<span class="hljs-title">Application</span>;</code><code class="line language-php"></code><code class="line language-php"><span class="hljs-comment">// as before ...</span></code><code class="line language-php"></code><code class="line language-php"><span class="hljs-comment">// replace the ConsoleRunner::run() statement with:</span></code><code class="line language-php">$cli = <span class="hljs-keyword">new</span> Application(<span class="hljs-string">'Doctrine Command Line Interface'</span>);</code><code class="line language-php">$cli-&gt;setCatchExceptions(<span class="hljs-keyword">true</span>);</code><code class="line language-php"></code><code class="line language-php"><span class="hljs-comment">// Register All Doctrine Commands</span></code><code class="line language-php">ConsoleRunner::addCommands($cli, <span class="hljs-keyword">new</span> SingleManagerProvider($entityManager));</code><code class="line language-php"></code><code class="line language-php"><span class="hljs-comment">// Register your own command</span></code><code class="line language-php">$cli-&gt;addCommands([<span class="hljs-keyword">new</span> \MyProject\Tools\Console\Commands\MyCustomCommand()]);</code><code class="line language-php"></code><code class="line language-php"><span class="hljs-comment">// Runs console application</span></code><code class="line language-php">$cli-&gt;run();</code><code class="empty"></code></pre>
             
     <p>Additionally, include multiple commands (and overriding previously
 defined ones) is possible through the command:</p>
@@ -3942,14 +3941,14 @@ defined ones) is possible through the command:</p>
             
     <p>You are also able to retrieve and re-use the default console application.
 Just call <code>ConsoleRunner::createApplication(...)</code> with an appropriate
-HelperSet, like it is described in the configuration section.</p>
+<code>EntityManagerProvider</code>, like it is described in the setup section.</p>
 
-                <pre class="code-block-table" id="fcca84ad1e1cc53eca4775cd3103e2e3117e00c1"><button
+                <pre class="code-block-table" id="51b2f1e0b1fdc2f872726b384ccae5c28ac7fb95"><button
                 type="button"
                 class="copy-to-clipboard"
-                data-copy-element-id="fcca84ad1e1cc53eca4775cd3103e2e3117e00c1"
+                data-copy-element-id="51b2f1e0b1fdc2f872726b384ccae5c28ac7fb95"
                 title="Copy to Clipboard"
-        ><i class="fas fa-copy"></i></button><code class="empty"></code><code class="line language-php"><span class="hljs-meta">&lt;?php</span></code><code class="line language-php"></code><code class="line language-php"><span class="hljs-comment">// Retrieve default console application</span></code><code class="line language-php">$cli = ConsoleRunner::createApplication($helperSet);</code><code class="line language-php"></code><code class="line language-php"><span class="hljs-comment">// Runs console application</span></code><code class="line language-php">$cli-&gt;run();</code><code class="empty"></code></pre>
+        ><i class="fas fa-copy"></i></button><code class="empty"></code><code class="line language-php"><span class="hljs-meta">&lt;?php</span></code><code class="line language-php"><span class="hljs-keyword">use</span> <span class="hljs-title">Doctrine</span>\<span class="hljs-title">ORM</span>\<span class="hljs-title">Tools</span>\<span class="hljs-title">Console</span>\<span class="hljs-title">EntityManagerProvider</span>\<span class="hljs-title">SingleManagerProvider</span>;</code><code class="line language-php"></code><code class="line language-php"><span class="hljs-comment">// Retrieve default console application</span></code><code class="line language-php">$cli = ConsoleRunner::createApplication(<span class="hljs-keyword">new</span> SingleManagerProvider($entityManager));</code><code class="line language-php"></code><code class="line language-php"><span class="hljs-comment">// Runs console application</span></code><code class="line language-php">$cli-&gt;run();</code><code class="empty"></code></pre>
     </div>
     </div>
         
