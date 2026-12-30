@@ -3,9 +3,169 @@
     <title><![CDATA[Doctrine]]></title>
     <link href="https://www.doctrine-project.org/atom.xml" rel="self" />
     <link href="https://www.doctrine-project.org/" />
-    <updated>2026-12-29T19:00:54-05:00</updated>
+    <updated>2026-12-29T19:12:19-05:00</updated>
     <id>https://www.doctrine-project.org/</id>
 
+            <entry>
+            <title type="html"><![CDATA[New in Doctrine MongoDB ODM 2.18 and DoctrineMongoDBBundle 5.7]]></title>
+            <link href="https://www.doctrine-project.org/2026/12/28/new-in-mongodb-odm-2.18.html"/>
+            <updated>2026-12-28T00:00:00-05:00</updated>
+            <id>https://www.doctrine-project.org/2026/12/28/new-in-mongodb-odm-2.18.html</id>
+            <author><name>Jérôme Tamarelle</name></author>
+            <content type="html"><![CDATA[<p><a href="https://github.com/doctrine/mongodb-odm/releases/tag/2.18.0">Doctrine MongoDB ODM 2.18.0</a>
+and <a href="https://github.com/doctrine/DoctrineMongoDBBundle/releases/tag/5.7.0">DoctrineMongoDBBundle 5.7.0</a>
+have been released. Both now require PHP 8.2. Here are the  features we
+think you will use the most.</p>
+<h2>Pagination</h2>
+<p><em>Contributed by <a href="https://github.com/alcaeus">Andreas Braun</a> in
+<a href="https://github.com/doctrine/mongodb-odm/pull/2992">#2992</a>.</em></p>
+<p>Most applications list documents page by page, but until now the ODM left it
+to you to build the pages. You had to add <code>skip()</code> and
+<code>limit()</code> yourself and run a separate count query, or use a library like Pagerfanta.</p>
+<p>ODM 2.18 adds 4 paginators. Offset paginators take a page number and return
+the number of pages when you count them:</p>
+<pre><code class="language-php">use Doctrine\ODM\MongoDB\Pagination\QueryOffsetPaginator;
+
+$queryBuilder = $dm-&gt;createQueryBuilder(User::class)
+    -&gt;field('status')-&gt;equals('active')
+    -&gt;sort('createdAt', 'desc');
+
+$paginator = new QueryOffsetPaginator($queryBuilder, page: 2, perPage: 20);
+
+foreach ($paginator as $user) {
+    // the 20 users of the second page
+}
+
+$pageCount = count($paginator);</code></pre>
+<p>Cursor paginators start after the value of the last item of the previous page.
+Each page costs the same, whatever its position, which makes them a good fit
+for infinite scrolling and APIs:</p>
+<pre><code class="language-php">use Doctrine\ODM\MongoDB\Pagination\QueryCursorPaginator;
+
+$paginator = new QueryCursorPaginator($queryBuilder, after: $lastUserId, perPage: 20);</code></pre>
+<p><code>AggregationOffsetPaginator</code> and <code>AggregationCursorPaginator</code> do the same for
+aggregation pipelines. The paginators clone the builder, so the original one
+is never modified. Read the
+<a href="https://www.doctrine-project.org/projects/doctrine-mongodb-odm/en/2.18/reference/pagination.html">pagination documentation</a>
+to choose between the two styles.</p>
+<h2>Sort with the <code>SortDirection</code> enum</h2>
+<p><em>Contributed by <a href="https://github.com/GromNaN">Jérôme Tamarelle</a> in
+<a href="https://github.com/doctrine/mongodb-odm/pull/3048">#3048</a>.</em></p>
+<p>PHP 8.6 introduces a global <code>SortDirection</code> enum, also available on older PHP
+versions through <code>symfony/polyfill-php86</code>. The ODM now accepts it everywhere a
+sort order is expected: in <code>findBy()</code>, in the query builder, in the aggregation
+builder and in update operators:</p>
+<pre><code class="language-php">$users = $repository-&gt;findBy(
+    ['status' =&gt; 'active'],
+    ['createdAt' =&gt; SortDirection::Descending],
+);
+
+$queryBuilder-&gt;sort('name', SortDirection::Ascending);</code></pre>
+<p>The <code>asc</code>/<code>desc</code> strings and <code>1</code>/<code>-1</code> integers keep working.</p>
+<p>Invalid sort values are now detected earlier. Before, a typo like <code>'dsc'</code> was
+sent to the server by the query builder, which failed with an unclear error,
+and the aggregation builder silently turned it into a descending sort. Now
+both throw an <code>InvalidArgumentException</code> that names the field and the invalid
+value.</p>
+<h2>Custom field types as services with <code>#[AsFieldType]</code></h2>
+<p><em>Contributed by <a href="https://github.com/GromNaN">Jérôme Tamarelle</a> in
+<a href="https://github.com/doctrine/mongodb-odm/pull/2966">#2966</a> and
+<a href="https://github.com/doctrine/DoctrineMongoDBBundle/pull/963">DoctrineMongoDBBundle#963</a>.</em></p>
+<p>Custom field types used to live in a global static registry, and the ODM
+created them without constructor arguments. A type that needed a service had
+to reach for static state.</p>
+<p>The new <code>TypeRegistry</code> is set on the <code>Configuration</code> of each document manager.
+With the bundle, add the <code>#[AsFieldType]</code> attribute to your type, and it
+becomes a service with its own dependencies:</p>
+<pre><code class="language-php">use Doctrine\Bundle\MongoDBBundle\Attribute\AsFieldType;
+use Doctrine\ODM\MongoDB\Types\Type;
+use Money\Money;
+
+#[AsFieldType(Money::class)]
+final class MoneyType extends Type
+{
+    public function __construct(private readonly CurrencyConverter $converter)
+    {
+    }
+
+    // ...
+}</code></pre>
+<p>The type is named after the <code>Money</code> class, so the ODM picks it from the type
+of the property. The mapping needs no <code>type</code> option:</p>
+<pre><code class="language-php">use Doctrine\ODM\MongoDB\Mapping\Attribute as ODM;
+use Money\Money;
+
+#[ODM\Document]
+class Product
+{
+    #[ODM\Id]
+    public ?string $id = null;
+
+    #[ODM\Field] // The field type is inferred from the "Money" property type
+    public Money $price;
+}</code></pre>
+<p>The static methods of <code>Type</code>, like
+<code>Type::registerType()</code>, are deprecated. Read the
+<a href="https://www.doctrine-project.org/projects/doctrine-mongodb-bundle/en/5.7/cookbook/field_type.html">field type cookbook</a>
+for all the options.</p>
+<h2>More powerful <code>#[MapDocument]</code></h2>
+<p><em>Contributed by <a href="https://github.com/GromNaN">Jérôme Tamarelle</a> in
+<a href="https://github.com/doctrine/DoctrineMongoDBBundle/pull/1000">DoctrineMongoDBBundle#1000</a>,
+<a href="https://github.com/doctrine/DoctrineMongoDBBundle/pull/997">#997</a> and
+<a href="https://github.com/doctrine/DoctrineMongoDBBundle/pull/998">#998</a>.</em></p>
+<p>The <code>expr</code> option of <code>#[MapDocument]</code> loads a document with an expression. With
+Symfony 8.2, the security functions like <code>current_user()</code> and <code>is_granted()</code>
+are now available in these expressions:</p>
+<pre><code class="language-php">use App\Document\Visit;
+use Doctrine\Bundle\MongoDBBundle\Attribute\MapDocument;
+
+public function index(
+    #[MapDocument(class: Visit::class, expr: 'repository.findLatest(current_user())')]
+    iterable $visits,
+) {
+    // ...
+}</code></pre>
+<p>You can add your own functions with a service tagged
+<code>doctrine_mongodb.odm.document_value_resolver.expression_language_provider</code>.</p>
+<p>With <code>symfony/doctrine-bridge</code> 8.2, <code>expr</code> also accepts a closure. It receives
+the request and the repository, and it is checked by your IDE and by static
+analysis:</p>
+<pre><code class="language-php">#[MapDocument(
+    class: Product::class,
+    expr: static fn (Request $request, DocumentRepository $repository): ?Product =&gt; $repository-&gt;findOneBy([
+        'slug' =&gt; $request-&gt;attributes-&gt;get('slug'),
+        'published' =&gt; true,
+    ]),
+)]
+Product $product,</code></pre>
+<p>The expressions are also faster. Parsed expressions are now stored in a cache
+pool, and with Symfony 8.2 they are compiled when the cache is warmed up.</p>
+<h2>The <code>Exists</code> constraint</h2>
+<p><em>Contributed by <a href="https://github.com/GromNaN">Jérôme Tamarelle</a> in
+<a href="https://github.com/doctrine/DoctrineMongoDBBundle/pull/1002">DoctrineMongoDBBundle#1002</a>.</em></p>
+<p>Symfony 8.2 adds an <code>EntityExists</code> constraint, which checks that a value
+references an existing entity. The bundle now provides its MongoDB version,
+<code>Exists</code>:</p>
+<pre><code class="language-php">use App\Document\Product;
+use Doctrine\Bundle\MongoDBBundle\Validator\Constraints\Exists;
+
+final class AddToCartRequest
+{
+    #[Exists(entityClass: Product::class)]
+    public string $productId;
+
+    #[Exists(entityClass: Coupon::class, identifierField: 'code')]
+    public ?string $couponCode = null;
+}</code></pre>
+<p>By default the value is looked up by identifier. Use <code>identifierField</code> to
+look it up by another field, or <code>repositoryMethod</code> to call your own repository
+method. This constraint requires <code>symfony/doctrine-bridge</code> 8.2.</p>
+<h2>Upgrading</h2>
+<p>The <a href="https://github.com/doctrine/mongodb-odm/blob/2.18.x/UPGRADE-2.18.md">UPGRADE-2.18.md</a>
+and <a href="https://github.com/doctrine/DoctrineMongoDBBundle/blob/5.7.x/UPGRADE-5.7.md">UPGRADE-5.7.md</a>
+files list the deprecations and behavior changes of these releases.</p>
+<p>Thank you to everyone who contributed code and reviews to these releases: <a href="https://github.com/alcaeus">Andreas Braun</a>, <a href="https://github.com/aivchen">Andrew Ivchenkov</a>, <a href="https://github.com/bbarhoum1">Bilel Barhoumi</a>, <a href="https://github.com/stof">Christophe Coevoet</a>, <a href="https://github.com/SenseException">Claudio Zizza</a>, <a href="https://github.com/G26karthik">G Karthik Koundinya</a>, <a href="https://github.com/greg0ire">Grégoire Paris</a>, <a href="https://github.com/IonBazan">Ion Bazan</a>, <a href="https://github.com/GromNaN">Jérôme Tamarelle</a>, <a href="https://github.com/MohannadElemary">Mohannad Elemary</a>, <a href="https://github.com/OskarStark">Oskar Stark</a>, <a href="https://github.com/paulinevos">Pauline Vos</a> and <a href="https://github.com/azjezz">Seifeddine Gmati</a>.</p>]]></content>
+        </entry>
             <entry>
             <title type="html"><![CDATA[ORM 2 and DBAL 3 are now on Life Support]]></title>
             <link href="https://www.doctrine-project.org/2026/11/07/orm-2-and-dbal-3-on-life-support.html"/>
@@ -409,62 +569,5 @@ and maintainers who kept this project alive for so long. Thank you.</p>]]></cont
 sponsors Tideways GmbH.</p>
 <p>The goal is to get the current team together, discuss and work on Doctrine DBAL, ORM and ODM.</p>
 <p>We thank all of our GitHub and OpenCollective sponsors for making this possible.</p>]]></content>
-        </entry>
-            <entry>
-            <title type="html"><![CDATA[Doctrine ORM 3 and DBAL 4 Released]]></title>
-            <link href="https://www.doctrine-project.org/2024/02/03/doctrine-orm-3-and-dbal-4-released.html"/>
-            <updated>2024-02-03T00:00:00-05:00</updated>
-            <id>https://www.doctrine-project.org/2024/02/03/doctrine-orm-3-and-dbal-4-released.html</id>
-            <author><name>Jonathan H. Wage</name></author>
-            <content type="html"><![CDATA[<p>We are thrilled to announce the release of Doctrine ORM 3.0 and DBAL 4.0.
-These releases are the culmination of over a decade of hard work across
-dozens of contributors and the Doctrine maintainers.</p>
-<h2>What's New</h2>
-<p><strong>A Slimmer, More Efficient ORM</strong>: The new Doctrine ORM 3.0 comes in at
-326KB, down from 400KB in ORM 2.18.0. This reduction not only makes the
-ORM lighter but also signals our efforts to streamline and optimize every
-aspect of our library and focus our maintenance efforts on the core functionality
-of an ORM and less on tooling and helpers that are only useful by a small number
-of our users.</p>
-<p><strong>Enhanced Code Quality and Coverage</strong>: With ORM 3.0, we've pushed our
-code coverage from 84% to 89%. For DBAL 4.0, we've pushed our code coverage
-from 86% to 94%. This improvement underscores our commitment to reliability
-and the stability of the Doctrine ecosystem, ensuring that your applications
-run smoothly.</p>
-<p><strong>Leaner Dependencies</strong>: In Doctrine ORM 3.0, we have finally eliminated
-dependencies on <code>doctrine/cache</code> and <code>doctrine/common</code>. This change reduces
-complexity and improves maintainability of Doctrine as we now depend on
-<a href="https://www.php-fig.org/psr/psr-6/">PSR-6: Caching Interface</a> for our
-caching responsibilities. Implementing a PSR means we are more interoperable
-with other frameworks and easier to use by a broader amount of users.</p>
-<p><strong>A Growing Community</strong>: The Doctrine project now boasts 1029 contributors
-across all its projects. This vibrant community is the backbone of Doctrine,
-providing valuable insights, feedback, and contributions that drive the
-project forward.</p>
-<h2>Upgrading</h2>
-<p>We understand that upgrading to a new major version can be difficult. The
-best way to upgrade is to first upgrade to the latest Doctrine ORM 2.x and
-DBAL 3.x version and address any deprecation warnings that are reported. You
-can read more about how Doctrine handles deprecations <a href="https://www.doctrine-project.org/policies/deprecation.html">here</a>.
-Once you have addressed all of the deprecations, you should have a clear
-path to upgrade.</p>
-<p>In addition to that, we've maintained comprehensive documentation about
-every change, deprecation and BC break to facilitate a smooth transition
-to ORM 3.0 and DBAL 4.0.</p>
-<ul>
-<li><a href="https://github.com/doctrine/orm/blob/HEAD/UPGRADE.md">Upgrade to Doctrine ORM 3.0</a></li>
-<li><a href="https://github.com/doctrine/dbal/blob/HEAD/UPGRADE.md">Upgrade to Doctrine DBAL 4.0</a></li>
-</ul>
-<h2>The Future of Doctrine ORM 2</h2>
-<p>We plan to maintain Doctrine ORM 2 for at least the next 2 years by providing
-bug and security fixes. We may also add or deprecate things in 2.x to improve
-the existing forward-compatbility layer to make the transition to ORM 3 smoother.</p>
-<h2>Looking Forward</h2>
-<p>ORM 3 and DBAL 4 are a big step forward towards modernizing the API of our
-libraries, increasing safety with the use of scalar types in the code base,
-better error handling and generally cleaning up the code to make it easier
-to maintain. We look forward to continuing work on Doctrine and focusing on
-being the most stable and reliable PHP database persistence related libraries
-available.</p>]]></content>
         </entry>
     </feed>
